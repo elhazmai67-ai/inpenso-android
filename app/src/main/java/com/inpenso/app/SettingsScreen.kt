@@ -96,7 +96,7 @@ fun SettingsScreen(vm: AppViewModel, onManageCategories: () -> Unit) {
                     label = "Theme",
                     options = AppTheme.values().map { PickerOption(it.displayName, it) },
                     selected = vm.theme,
-                    onSelect = { vm.setTheme(it) }
+                    onSelect = { vm.changeTheme(it) }
                 )
             }
 
@@ -107,7 +107,7 @@ fun SettingsScreen(vm: AppViewModel, onManageCategories: () -> Unit) {
                         PickerOption("${it.symbol} ${it.name} (${it.code})", it.code)
                     },
                     selected = vm.currency,
-                    onSelect = { vm.setCurrency(it) }
+                    onSelect = { vm.changeCurrency(it) }
                 )
             }
 
@@ -116,7 +116,7 @@ fun SettingsScreen(vm: AppViewModel, onManageCategories: () -> Unit) {
                     label = "Default Category",
                     options = vm.catalog.visible().map { PickerOption(it.displayName, it.id, it.color) },
                     selected = vm.defaultCategoryID,
-                    onSelect = { vm.setDefaultCategory(it) }
+                    onSelect = { vm.changeDefaultCategory(it) }
                 )
             }
 

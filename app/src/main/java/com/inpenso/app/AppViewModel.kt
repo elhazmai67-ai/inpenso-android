@@ -107,24 +107,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // region Settings
 
-    fun setCurrency(code: String) {
+    fun changeCurrency(code: String) {
         currency = code
         Storage.saveCurrency(code)
     }
 
-    fun setTheme(t: AppTheme) {
+    fun changeTheme(t: AppTheme) {
         theme = t
         Storage.saveTheme(t)
     }
 
-    fun setDefaultCategory(id: String) {
+    fun changeDefaultCategory(id: String) {
         defaultCategoryID = id
         Storage.saveDefaultCategoryID(id)
     }
 
     fun normalizeDefaultCategory() {
         val preferred = catalog.preferredID(defaultCategoryID)
-        if (preferred != defaultCategoryID) setDefaultCategory(preferred)
+        if (preferred != defaultCategoryID) changeDefaultCategory(preferred)
     }
 
     // endregion
