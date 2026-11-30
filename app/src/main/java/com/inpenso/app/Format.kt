@@ -1,8 +1,10 @@
 package com.inpenso.app
 
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Currency
@@ -68,6 +70,15 @@ object Fmt {
 
     private val mediumFormatter: DateTimeFormatter
         get() = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+    /** "09:00 am • 12 September, 2025" (like the Home mockup). */
+    fun timeAndDate(millis: Long): String {
+        val z = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+        val time = DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault()).format(z)
+            .replace("AM", "am").replace("PM", "pm")
+        val date = DateTimeFormatter.ofPattern("d MMMM, yyyy", Locale.getDefault()).format(z)
+        return "$time • $date"
+    }
 
     fun rowDate(date: LocalDate): String = rowFormatter.format(date)
     fun mediumDate(date: LocalDate): String = mediumFormatter.format(date)

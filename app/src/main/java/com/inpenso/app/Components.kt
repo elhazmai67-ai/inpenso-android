@@ -304,7 +304,8 @@ fun FormTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    keyboardType: KeyboardType = KeyboardType.Text
 ) {
     val p = LocalPalette.current
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,6 +328,7 @@ fun FormTextField(
                 singleLine = true,
                 textStyle = TextStyle(color = p.text, fontSize = 17.sp),
                 cursorBrush = SolidColor(p.blue),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     Box {

@@ -2,6 +2,11 @@ package com.inpenso.app
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -88,9 +93,36 @@ fun SettingsScreen(vm: AppViewModel, onManageCategories: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            SettingsSection("Profile") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Your name", fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    BasicTextField(
+                        value = vm.userName,
+                        onValueChange = { vm.changeUserName(it.take(24)) },
+                        singleLine = true,
+                        textStyle = TextStyle(color = p.secondary, fontSize = 17.sp, textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(p.blue),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterEnd) {
+                                if (vm.userName.isEmpty()) {
+                                    Text("Enter name", color = p.secondary.copy(alpha = 0.6f), fontSize = 17.sp)
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+            }
+
             SettingsSection("Appearance") {
                 PickerRow(
                     label = "Theme",

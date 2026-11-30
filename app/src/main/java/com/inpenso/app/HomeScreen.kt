@@ -1,7 +1,6 @@
 package com.inpenso.app
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,31 +8,36 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,54 +52,253 @@ private const val RECENT_DAYS = 7
 fun HomeScreen(
     vm: AppViewModel,
     analytics: AnalyticsResult,
-    onAdd: () -> Unit,
+    onAddExpense: () -> Unit,
+    onAddIncome: () -> Unit,
     onEdit: (String) -> Unit,
-    onViewAll: () -> Unit
+    onViewAll: () -> Unit,
+    onOpenCards: () -> Unit,
+    onAddCard: () -> Unit,
+    onOpenBudget: () -> Unit,
+    onOpenAnalytics: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val p = LocalPalette.current
-    var showRecent by remember { mutableStateOf(true) }
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
-    val a by animateFloatAsState(if (appeared) 1f else 0f, tween(500), label = "homeAppear")
 
-    fun appear(offset: Float): Modifier = Modifier.graphicsLayer {
-        alpha = a
-        translationY = (1f - a) * offset
-    }
-
-    Column(Modifier.fillMaxWidth()) {
-        LargeTitle("Home") {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { onAdd() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Filled.Add, null, tint = p.blue)
-                Text("Add", color = p.blue, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Reveal(0) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                HomeTopBar(vm.userName, onMenu = onOpenSettings, onBell = onOpenAnalytics, onAvatar = onOpenSettings)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Text(
+                        if (vm.userName.isBlank()) "Hello!" else "Hello ${vm.userName.trim()}!",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text("Let's save your money.", color = p.secondary, fontSize = 12.sp)
+                }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            HeaderCard(vm, analytics, appear(-150f))
-            RecentSpendingCard(analytics, appear(-100f))
-            CategoryBreakdownCard(vm, analytics, appear(-70f))
-            RecentTransactionsCard(
-                vm = vm,
-                showRecent = showRecent,
-                onToggle = { showRecent = !showRecent },
-                onEdit = onEdit,
-                onViewAll = onViewAll,
-                modifier = appear(-40f)
+        Reveal(90) { CardStack(vm, onOpenCards, onAddCard) }
+
+        Reveal(170) {
+            QuickActions(
+                listOf(
+                    QuickAction("Expense", Icons.Filled.ArrowUpward, 45f, onAddExpense),
+                    QuickAction("Income", Icons.Filled.ArrowDownward, 45f, onAddIncome),
+                    QuickAction("Budget", Icons.Filled.PieChart, 0f, onOpenBudget),
+                    QuickAction("More", Icons.Filled.MoreHoriz, 0f, onOpenAnalytics)
+                )
             )
+        }
+
+        Reveal(250) { ManageExpensesCard(vm, onEdit, onViewAll) }
+
+        Reveal(330) { HeaderCard(vm, analytics, Modifier) }
+        Reveal(400) { RecentSpendingCard(analytics, Modifier) }
+        Reveal(470) { CategoryBreakdownCard(vm, analytics, Modifier) }
+
+        Spacer(Modifier.height(110.dp))
+    }
+}
+
+@Composable
+private fun HomeTopBar(name: String, onMenu: () -> Unit, onBell: () -> Unit, onAvatar: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RoundIconButton(Icons.Filled.Menu, "Menu", onMenu)
+        Spacer(Modifier.weight(1f))
+        RoundIconButton(Icons.Filled.Notifications, "Insights", onBell)
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFFA64DDB), Color(0xFF3F5EFB))))
+                .clickable { onAvatar() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                name.trim().take(1).uppercase().ifEmpty { "I" },
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardStack(vm: AppViewModel, onOpenCards: () -> Unit, onAddCard: () -> Unit) {
+    val p = LocalPalette.current
+    val cards = vm.cards
+
+    if (cards.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(p.card)
+                .clickable { onAddCard() },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(p.field),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.CreditCard, null, tint = p.text, modifier = Modifier.size(26.dp))
+                }
+                Text("Add your first card", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("Keep your bank cards locked & safe", color = p.secondary, fontSize = 12.sp)
+            }
+        }
+        return
+    }
+
+    val front = cards.first()
+    val peeks = (cards.size - 1).coerceIn(0, 2)
+    val frontTop = if (peeks == 0) 0 else peeks * 16 + 18
+
+    Box(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+        for (k in 0 until peeks) {
+            val c = cards[peeks - k]
+            val inset = ((peeks - 1 - k) * 10).dp
+            PeekCard(
+                bank = bankStyleFor(c.bankId),
+                number = c.number,
+                revealed = vm.cardsUnlocked,
+                modifier = Modifier.padding(start = inset, top = (k * 16).dp, end = inset)
+            )
+        }
+        Box(modifier = Modifier.padding(top = frontTop.dp)) {
+            BankCardFace(
+                bank = bankStyleFor(front.bankId),
+                holder = front.holder,
+                number = front.number,
+                expiry = front.expiry,
+                network = CardNetwork.from(front.network),
+                balance = front.balance?.let { Fmt.money(it, vm.currency) },
+                revealed = vm.cardsUnlocked,
+                showNetwork = false,
+                modifier = Modifier.clickable { onOpenCards() }
+            )
+            AddCardPill(onAddCard, Modifier.align(Alignment.BottomEnd))
+        }
+    }
+}
+
+private data class QuickAction(val label: String, val icon: ImageVector, val rotate: Float, val onClick: () -> Unit)
+
+@Composable
+private fun QuickActions(actions: List<QuickAction>) {
+    val p = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(p.card)
+            .padding(vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        actions.forEach { a ->
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { a.onClick() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(p.field),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(a.icon, a.label, tint = p.text, modifier = Modifier.size(22.dp).rotate(a.rotate))
+                }
+                Text(a.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManageExpensesCard(vm: AppViewModel, onEdit: (String) -> Unit, onViewAll: () -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(p.card)
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Manage Expenses", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(
+                "View All",
+                color = p.secondary,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onViewAll() }
+                    .padding(4.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
+        if (vm.expenses.isEmpty()) {
+            EmptyNote("No transactions yet")
+        } else {
+            val recent = vm.expenses.sortedByDescending { it.dateMillis }.take(5)
+            recent.forEach { e ->
+                val cat = vm.catalog.category(e.categoryID)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onEdit(e.id) }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(p.field),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(iconFor(cat.iconName), null, tint = p.text, modifier = Modifier.size(18.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(e.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(Fmt.timeAndDate(e.dateMillis), color = p.secondary, fontSize = 10.sp, maxLines = 1)
+                    }
+                    Text(
+                        Fmt.signedMoney(e, vm.currency),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (e.type == TransactionType.INCOME) p.green else p.text
+                    )
+                }
+            }
         }
     }
 }
@@ -255,87 +458,3 @@ private fun CategoryBreakdownCard(vm: AppViewModel, an: AnalyticsResult, modifie
     }
 }
 
-@Composable
-private fun RecentTransactionsCard(
-    vm: AppViewModel,
-    showRecent: Boolean,
-    onToggle: () -> Unit,
-    onEdit: (String) -> Unit,
-    onViewAll: () -> Unit,
-    modifier: Modifier
-) {
-    val p = LocalPalette.current
-    InCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Recent Transactions",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onToggle() }
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        if (showRecent) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        null,
-                        tint = p.secondary
-                    )
-                    Text(if (showRecent) "Hide" else "Show", color = p.secondary, fontSize = 12.sp)
-                }
-            }
-
-            if (showRecent) {
-                if (vm.expenses.isEmpty()) {
-                    EmptyNote("No transactions yet")
-                } else {
-                    val recent = vm.expenses.sortedByDescending { it.dateMillis }.take(5)
-                    recent.forEachIndexed { index, e ->
-                        val cat = vm.catalog.category(e.categoryID)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onEdit(e.id) }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CategoryBadge(cat, 28.dp, 6.dp)
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(e.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                SecondaryText(Fmt.mediumDate(e.localDate))
-                            }
-                            Text(
-                                Fmt.signedMoney(e, vm.currency),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (e.type == TransactionType.INCOME) p.green else p.text
-                            )
-                        }
-                        if (index != recent.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(start = 40.dp), color = p.separator)
-                        }
-                    }
-
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onViewAll() }
-                            .background(p.blue.copy(alpha = 0.12f))
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("View All Transactions", color = p.blue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-        }
-    }
-}

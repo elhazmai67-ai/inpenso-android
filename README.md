@@ -10,6 +10,8 @@ Same features, same screens:
 - **Transactions** – month picker, search, sort, type filter, category filter, swipe to delete/edit, undo, long-press menu
 - **Add / Edit transaction** – expense or income, category grid, date picker, notes
 - **Settings** – theme (Light/Dark/System), 11 currencies, default category, category management (add / edit / hide / restore / reset / drag to reorder), export / import JSON, reset data
+- **Cards** – store bank cards (HDFC, SBI, Union Bank, ICICI, Axis, Other) with bank-styled card faces; details are encrypted (Android Keystore AES-256) and hidden until you unlock with fingerprint / face / PIN; auto-locks after 60 s and when you leave the app; screenshots blocked while cards are visible; CVV & PIN are never stored
+- **New UI** – greeting + stacked cards, quick actions, Manage Expenses list, floating pill navigation, light & dark theme, smooth animations
 - **Widget** – monthly spend + budget progress (add it from your home screen widgets)
 - **App shortcut** – long-press the app icon → "Add expense"
 

@@ -48,9 +48,9 @@ import kotlin.math.min
 private val analyticsTabs = listOf("Overview", "Trends", "Insights", "Budget")
 
 @Composable
-fun AnalyticsScreen(vm: AppViewModel, an: AnalyticsResult) {
+fun AnalyticsScreen(vm: AppViewModel, an: AnalyticsResult, startTab: Int = 0) {
     val p = LocalPalette.current
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember(startTab) { mutableStateOf(startTab) }
     var showBudgetSaved by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -83,7 +83,7 @@ fun AnalyticsScreen(vm: AppViewModel, an: AnalyticsResult) {
                 2 -> InsightsTab(vm, an)
                 else -> BudgetTab(vm, an, onSaved = { showBudgetSaved = true })
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(110.dp))
         }
     }
 

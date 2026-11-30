@@ -13,6 +13,7 @@ import java.util.UUID
  */
 object Storage {
     private var prefs: SharedPreferences? = null
+    private var cardPrefs: SharedPreferences? = null
     private var appContext: Context? = null
 
     private const val KEY_EXPENSES = "expenses"
@@ -29,6 +30,7 @@ object Storage {
         if (appContext == null) {
             appContext = context.applicationContext
             prefs = appContext!!.getSharedPreferences("inpenso_prefs", Context.MODE_PRIVATE)
+            cardPrefs = appContext!!.getSharedPreferences("inpenso_cards", Context.MODE_PRIVATE)
         }
     }
 
@@ -245,6 +247,67 @@ object Storage {
             null
         }
     }
+
+    // endregion
+
+    // region Cards (encrypted) + profile name
+
+    private const val KEY_CARDS = "cards_v1"
+    private const val KEY_USER_NAME = "userName"
+
+    fun loadCards(): List<BankCard> {
+        val encrypted = cardPrefs?.getString(KEY_CARDS, null) ?: return emptyList()
+        val json = CardCrypto.decrypt(encrypted) ?: return emptyList()
+        return try {
+            val arr = JSONArray(json)
+            val out = ArrayList<BankCard>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    BankCard(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        bankId = o.optString("bankId", "other"),
+                        holder = o.optString("holder", ""),
+                        number = o.optString("number", ""),
+                        expiry = o.optString("expiry", ""),
+                        network = o.optString("network", "visa"),
+                        balance = if (o.has("balance") && !o.isNull("balance")) o.getDouble("balance") else null,
+                        addedMillis = o.optLong("added", System.currentTimeMillis())
+                    )
+                )
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Returns false if the card list could not be stored securely. */
+    fun saveCards(cards: List<BankCard>): Boolean {
+        return try {
+            val arr = JSONArray()
+            for (c in cards) {
+                val o = JSONObject()
+                o.put("id", c.id)
+                o.put("bankId", c.bankId)
+                o.put("holder", c.holder)
+                o.put("number", c.number)
+                o.put("expiry", c.expiry)
+                o.put("network", c.network)
+                if (c.balance != null) o.put("balance", c.balance)
+                o.put("added", c.addedMillis)
+                arr.put(o)
+            }
+            val encrypted = CardCrypto.encrypt(arr.toString())
+            cardPrefs?.edit()?.putString(KEY_CARDS, encrypted)?.apply()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun loadUserName(): String = p().getString(KEY_USER_NAME, "") ?: ""
+    fun saveUserName(name: String) { p().edit().putString(KEY_USER_NAME, name).apply() }
 
     // endregion
 

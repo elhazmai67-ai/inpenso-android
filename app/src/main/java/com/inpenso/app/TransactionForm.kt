@@ -55,7 +55,8 @@ import java.time.ZoneId
 fun TransactionFormScreen(
     vm: AppViewModel,
     existing: Expense?,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    startAsIncome: Boolean = false
 ) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
@@ -63,7 +64,9 @@ fun TransactionFormScreen(
 
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var price by remember { mutableStateOf(if (existing != null) Fmt.inputAmount(existing.price) else "") }
-    var type by remember { mutableStateOf(existing?.type ?: TransactionType.EXPENSE) }
+    var type by remember {
+        mutableStateOf(existing?.type ?: if (startAsIncome) TransactionType.INCOME else TransactionType.EXPENSE)
+    }
     var categoryID by remember {
         mutableStateOf(existing?.categoryID ?: vm.catalog.preferredID(vm.defaultCategoryID))
     }

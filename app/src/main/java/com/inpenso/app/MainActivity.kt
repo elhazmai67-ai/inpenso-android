@@ -2,27 +2,27 @@ package com.inpenso.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,11 +32,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.delay
 
 const val ACTION_ADD_TRANSACTION = "com.inpenso.app.ADD_TRANSACTION"
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
     private var launchAction by mutableStateOf<String?>(null)
 
@@ -60,14 +64,27 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         launchAction = intent.action
     }
+
+    override fun onStop() {
+        super.onStop()
+        // cards are always locked again when the app leaves the screen
+        vm.lockCards()
+    }
 }
 
 sealed interface Overlay {
-    data object Add : Overlay
+    data class Add(val income: Boolean = false) : Overlay
     data class Edit(val id: String) : Overlay
     data object Categories : Overlay
     data class CategoryEditor(val id: String?) : Overlay
+    data object AddCard : Overlay
 }
+
+private const val TAB_HOME = 0
+private const val TAB_CARDS = 1
+private const val TAB_ANALYTICS = 2
+private const val TAB_TRANSACTIONS = 3
+private const val TAB_SETTINGS = 4
 
 @Composable
 fun InpensoApp(
@@ -76,7 +93,8 @@ fun InpensoApp(
     onActionConsumed: () -> Unit
 ) {
     val p = LocalPalette.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    var analyticsStart by remember { mutableIntStateOf(0) }
     val overlays = remember { mutableStateListOf<Overlay>() }
     val snackbar = remember { SnackbarHostState() }
 
@@ -84,8 +102,16 @@ fun InpensoApp(
     LaunchedEffect(launchAction) {
         if (launchAction == ACTION_ADD_TRANSACTION) {
             overlays.clear()
-            overlays.add(Overlay.Add)
+            overlays.add(Overlay.Add())
             onActionConsumed()
+        }
+    }
+
+    // Cards re-lock by themselves after 60 seconds
+    LaunchedEffect(vm.cardsUnlocked) {
+        if (vm.cardsUnlocked) {
+            delay(60_000)
+            vm.lockCards()
         }
     }
 
@@ -103,103 +129,127 @@ fun InpensoApp(
         )
     }
 
+    val top = overlays.lastOrNull()
+    var lastTop by remember { mutableStateOf<Overlay?>(null) }
+    LaunchedEffect(top) {
+        if (top != null) lastTop = top
+    }
+    val displayed = top ?: lastTop
+
+    // No screenshots / recent-apps preview while card info can be on screen
+    SecureWindow(vm.cardsUnlocked || tab == TAB_CARDS || top is Overlay.AddCard)
+
     BackHandler(enabled = overlays.isNotEmpty()) {
         overlays.removeAt(overlays.lastIndex)
     }
-    BackHandler(enabled = overlays.isEmpty() && tab != 0) {
-        tab = 0
+    BackHandler(enabled = overlays.isEmpty() && tab != TAB_HOME) {
+        tab = TAB_HOME
+    }
+
+    fun closeOverlay() {
+        if (overlays.isNotEmpty()) overlays.removeAt(overlays.lastIndex)
     }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = p.background,
-            snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                NavigationBar(containerColor = p.card) {
-                    val items = listOf(
-                        Triple("Home", Icons.Filled.Home, 0),
-                        Triple("Analytics", Icons.Filled.PieChart, 1),
-                        Triple("Transactions", Icons.AutoMirrored.Filled.List, 2),
-                        Triple("Settings", Icons.Filled.Settings, 3)
-                    )
-                    items.forEach { (label, icon, index) ->
-                        NavigationBarItem(
-                            selected = tab == index,
-                            onClick = { tab = index },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = p.blue,
-                                selectedTextColor = p.blue,
-                                unselectedIconColor = p.secondary,
-                                unselectedTextColor = p.secondary,
-                                indicatorColor = p.blue.copy(alpha = 0.15f)
-                            )
+            contentWindowInsets = WindowInsets.statusBars,
+            snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 84.dp)) }
+        ) { inner ->
+            Box(Modifier.fillMaxSize().padding(inner)) {
+                Crossfade(targetState = tab, animationSpec = tween(250), label = "tabs") { t ->
+                    when (t) {
+                        TAB_HOME -> HomeScreen(
+                            vm = vm,
+                            analytics = analytics,
+                            onAddExpense = { overlays.add(Overlay.Add()) },
+                            onAddIncome = { overlays.add(Overlay.Add(income = true)) },
+                            onEdit = { overlays.add(Overlay.Edit(it)) },
+                            onViewAll = { tab = TAB_TRANSACTIONS },
+                            onOpenCards = { tab = TAB_CARDS },
+                            onAddCard = { overlays.add(Overlay.AddCard) },
+                            onOpenBudget = {
+                                analyticsStart = 3
+                                tab = TAB_ANALYTICS
+                            },
+                            onOpenAnalytics = {
+                                analyticsStart = 0
+                                tab = TAB_ANALYTICS
+                            },
+                            onOpenSettings = { tab = TAB_SETTINGS }
+                        )
+                        TAB_CARDS -> CardsScreen(
+                            vm = vm,
+                            onAddCard = { overlays.add(Overlay.AddCard) }
+                        )
+                        TAB_ANALYTICS -> AnalyticsScreen(vm, analytics, startTab = analyticsStart)
+                        TAB_TRANSACTIONS -> TransactionsScreen(
+                            vm = vm,
+                            snackbar = snackbar,
+                            onAdd = { overlays.add(Overlay.Add()) },
+                            onEdit = { overlays.add(Overlay.Edit(it)) }
+                        )
+                        else -> SettingsScreen(
+                            vm = vm,
+                            onManageCategories = { overlays.add(Overlay.Categories) }
                         )
                     }
                 }
             }
-        ) { inner ->
-            Box(Modifier.fillMaxSize().padding(inner)) {
-                when (tab) {
-                    0 -> HomeScreen(
-                        vm = vm,
-                        analytics = analytics,
-                        onAdd = { overlays.add(Overlay.Add) },
-                        onEdit = { overlays.add(Overlay.Edit(it)) },
-                        onViewAll = { tab = 2 }
-                    )
-                    1 -> AnalyticsScreen(vm, analytics)
-                    2 -> TransactionsScreen(
-                        vm = vm,
-                        snackbar = snackbar,
-                        onAdd = { overlays.add(Overlay.Add) },
-                        onEdit = { overlays.add(Overlay.Edit(it)) }
-                    )
-                    else -> SettingsScreen(
-                        vm = vm,
-                        onManageCategories = { overlays.add(Overlay.Categories) }
-                    )
-                }
-            }
         }
 
-        // Full-screen "sheets" on top of the tabs
-        val top = overlays.lastOrNull()
-        if (top != null) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = p.grouped
-            ) {
-                when (top) {
+        FloatingNavBar(
+            selected = tab,
+            onSelect = { index ->
+                if (index == TAB_ANALYTICS && tab != TAB_ANALYTICS) analyticsStart = 0
+                tab = index
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp)
+        )
+
+        // Full-screen "sheets" on top of the tabs, with a smooth slide + fade
+        AnimatedVisibility(
+            visible = top != null,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(320)) { it / 8 },
+            exit = fadeOut(tween(200)) + slideOutVertically(tween(260)) { it / 8 }
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = p.grouped) {
+                when (displayed) {
+                    null -> Unit
                     is Overlay.Add -> TransactionFormScreen(
                         vm = vm,
                         existing = null,
-                        onClose = { overlays.removeAt(overlays.lastIndex) }
+                        onClose = { closeOverlay() },
+                        startAsIncome = displayed.income
                     )
                     is Overlay.Edit -> {
-                        val e = vm.expenses.firstOrNull { it.id == top.id }
-                        if (e == null) {
-                            LaunchedEffect(top) { overlays.remove(top) }
-                        } else {
+                        val e = vm.expenses.firstOrNull { it.id == displayed.id }
+                        if (e != null) {
                             androidx.compose.runtime.key(e.id) {
                                 TransactionFormScreen(
                                     vm = vm,
                                     existing = e,
-                                    onClose = { overlays.removeAt(overlays.lastIndex) }
+                                    onClose = { closeOverlay() }
                                 )
                             }
                         }
                     }
                     is Overlay.Categories -> CategoryManagementScreen(
                         vm = vm,
-                        onBack = { overlays.removeAt(overlays.lastIndex) },
+                        onBack = { closeOverlay() },
                         onEdit = { overlays.add(Overlay.CategoryEditor(it)) }
                     )
                     is Overlay.CategoryEditor -> CategoryEditorScreen(
                         vm = vm,
-                        categoryID = top.id,
-                        onClose = { overlays.removeAt(overlays.lastIndex) }
+                        categoryID = displayed.id,
+                        onClose = { closeOverlay() }
+                    )
+                    is Overlay.AddCard -> AddCardScreen(
+                        vm = vm,
+                        onClose = { closeOverlay() }
                     )
                 }
             }

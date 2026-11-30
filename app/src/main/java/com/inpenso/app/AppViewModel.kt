@@ -23,6 +23,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var defaultCategoryID by mutableStateOf(BuiltInCategory.FOOD.categoryID)
         private set
 
+    var cards by mutableStateOf<List<BankCard>>(emptyList())
+        private set
+    var cardsUnlocked by mutableStateOf(false)
+        private set
+    var userName by mutableStateOf("")
+        private set
+
     // The month shown on Home + Analytics (shared, like the iOS AnalyticsViewModel)
     var selectedMonth by mutableIntStateOf(LocalDate.now().monthValue)
         private set
@@ -36,6 +43,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         currency = Storage.loadCurrency()
         theme = Storage.loadTheme()
         defaultCategoryID = Storage.loadDefaultCategoryID()
+        cards = Storage.loadCards()
+        userName = Storage.loadUserName()
 
         val saved = Storage.loadCatalog()
         if (saved != null) {
@@ -125,6 +134,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun normalizeDefaultCategory() {
         val preferred = catalog.preferredID(defaultCategoryID)
         if (preferred != defaultCategoryID) changeDefaultCategory(preferred)
+    }
+
+    // endregion
+
+    // region Cards + profile
+
+    /** Returns false if the card could not be stored securely. */
+    fun addCard(card: BankCard): Boolean {
+        val updated = cards + card
+        if (!Storage.saveCards(updated)) return false
+        cards = updated
+        return true
+    }
+
+    fun deleteCard(id: String) {
+        val updated = cards.filter { it.id != id }
+        Storage.saveCards(updated)
+        cards = updated
+    }
+
+    fun unlockCards() {
+        cardsUnlocked = true
+    }
+
+    fun lockCards() {
+        cardsUnlocked = false
+    }
+
+    fun changeUserName(name: String) {
+        userName = name
+        Storage.saveUserName(name)
     }
 
     // endregion
