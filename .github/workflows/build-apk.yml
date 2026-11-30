@@ -24,19 +24,22 @@ jobs:
           gradle-version: "8.7"
 
       - name: Build debug APK
-        run: gradle assembleDebug --console=plain 2>&1 | tee build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleDebug --console=plain 2>&1 | tee build.log
 
-      # If the build fails, show only the real errors (short) in the run summary
       - name: Show errors
         if: failure()
+        shell: bash
         run: |
           {
             echo "## Build errors"
             echo '```'
-            grep -E "^e: |What went wrong|error:|Execution failed|> " build.log | head -60
+            grep -E "^e: " build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -40
+            sed -n '/What went wrong/,/Try:/p' build.log | head -20
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "^e: |What went wrong|error:|Execution failed" -A2 build.log | head -80 || true
 
       - name: Upload build log
         if: failure()
@@ -45,13 +48,14 @@ jobs:
           name: build-log
           path: build.log
 
-      - name: Upload APK (Actions artifact)
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Inpenso-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
-      - name: Publish APK to Releases (easy download on phone)
+      - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
